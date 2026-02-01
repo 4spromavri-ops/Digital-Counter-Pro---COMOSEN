@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Counter Pro - COMOSEN</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        :root {
+            --bg-color: #e0e5ec;
+            --text-color: #31344b;
+            --shadow-light: #ffffff;
+            --shadow-dark: #b8b9be;
+            --input-bg: #e0e5ec;
+            --accent-color: #007bff;
+        }
+
+        body.night-mode {
+            --bg-color: #292d3e;
+            --text-color: #e0e6ed;
+            --shadow-light: #33384d;
+            --shadow-dark: #1f222f;
+            --input-bg: #292d3e;
+            --accent-color: #4da3ff;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            user-select: none;
+            overflow: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--bg-color);
+            box-shadow: 3px 3px 6px var(--shadow-dark), -3px -3px 6px var(--shadow-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            cursor: pointer;
+            z-index: 100;
+            color: var(--text-color);
+            transition: color 0.3s, text-shadow 0.3s;
+        }
+
+        /* Tombol Senter: Posisi di sebelah kiri tombol tema (15px + 40px + 10px gap = 65px) */
+        #torch-toggle {
+            right: 65px;
+        }
+
+        /* Efek saat senter aktif */
+        .torch-active {
+            color: #ffeb3b;
+            text-shadow: 0 0 10px #ffeb3b;
+        }
+
+        #wake-lock-status {
+            position: fixed;
+            top: 5px;
+            left: 10px;
+            font-size: 8px;
+            color: #2ecc71;
+            font-weight: bold;
+            opacity: 0.7;
+        }
+
+        .settings-container {
+            width: 90%;
+            max-width: 350px;
+            margin-bottom: 10px;
+            margin-top: 40px;
+        }
+
+        .settings-box {
+            background: var(--bg-color);
+            padding: 10px;
+            border-radius: 15px;
+            box-shadow: 5px 5px 10px var(--shadow-dark), -5px -5px 10px var(--shadow-light);
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+
+        .sensor-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--shadow-dark);
+            padding-bottom: 8px;
+        }
+
+        #camera-container {
+            position: relative;
+            width: 70px;
+            height: 70px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: inset 2px 2px 5px #222, inset -2px -2px 5px #444;
+            flex-shrink: 0;
+            background: #333;
+        }
+
+        #video { width: 100%; height: 100%; object-fit: cover; }
+        .video-mirror { transform: scaleX(-1); } 
+        
+        #color-picker-target {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 6px; height: 6px;
+            border: 1px solid white;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 4px black;
+            z-index: 10;
+        }
+        
+        .scan-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background: rgba(0, 255, 0, 0.5);
+            display: none;
+        }
+        #scan-left { left: 25%; }
+        #scan-right { right: 25%; }
+
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        label {
+            display: block;
+            font-size: 8px;
+            color: var(--text-color);
+            opacity: 0.7;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+
+        input, select {
+            padding: 6px;
+            width: 100%;
+            font-size: 11px;
+            border: none;
+            border-radius: 6px;
+            background: var(--input-bg);
+            box-shadow: inset 2px 2px 4px var(--shadow-dark), inset -2px -2px 4px var(--shadow-light);
+            color: var(--accent-color);
+            outline: none;
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+
+        input::placeholder {
+            color: var(--accent-color);
+            opacity: 0.5;
+            font-size: 14px;
+        }
+
+        #display {
+            font-size: clamp(80px, 25vw, 140px);
+            font-weight: 900;
+            line-height: 1;
+            margin: 5px 0;
+            color: var(--text-color);
+            transition: transform 0.1s, color 0.3s;
+        }
+
+        .led-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: var(--bg-color);
+            box-shadow: inset 2px 2px 6px var(--shadow-dark), inset -2px -2px 6px var(--shadow-light);
+            margin-bottom: 5px;
+            border: 1px solid transparent;
+        }
+
+        .led-active { background-color: #ccffcc; box-shadow: 0 0 10px #00ff00; border-color: #00ff00; }
+        .led-limit { background-color: #ff4757; box-shadow: 0 0 10px #ff4757; animation: pulse 0.5s infinite; }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        .btn-wrapper {
+            width: 200px;
+            height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-color);
+            border-radius: 50%;
+            box-shadow: 10px 10px 20px var(--shadow-dark), -10px -10px 20px var(--shadow-light);
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+
+        #btn-tap {
+            width: 170px;
+            height: 170px;
+            border-radius: 50%;
+            border: 4px solid var(--bg-color);
+            background: linear-gradient(145deg, #0085ff, #006ee6);
+            color: white;
+            font-size: 22px;
+            font-weight: bold;
+            box-shadow: 6px 6px 12px var(--shadow-dark), -6px -6px 12px var(--shadow-light);
+            outline: none;
+            cursor: pointer;
+            transition: transform 0.05s, box-shadow 0.3s;
+        }
+
+        #btn-tap:active {
+            transform: scale(0.95);
+            box-shadow: inset 4px 4px 8px #0056b3, inset -4px -4px 8px #007cff;
+        }
+
+        .controls { margin-top: 15px; display: flex; gap: 10px; }
+
+        .btn-action {
+            padding: 8px 20px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: bold;
+            border: none;
+            background: var(--bg-color);
+            box-shadow: 3px 3px 6px var(--shadow-dark), -3px -3px 6px var(--shadow-light);
+            color: var(--text-color);
+            cursor: pointer;
+            transition: transform 0.1s, background 0.3s, color 0.3s, box-shadow 0.3s;
+        }
+
+        .btn-action:active { transform: scale(0.9); }
+
+        #locked-color-preview {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 1px solid #ccc;
+            vertical-align: middle;
+        }
+
+        .continue-btn { display: none; color: #28a745; }
+
+        .toggle-sensor {
+            background: #ff4757;
+            color: white;
+            padding: 5px;
+            border-radius: 5px;
+            font-size: 9px;
+            margin-top: 5px;
+            display: block;
+            text-align: center;
+            text-decoration: none;
+            box-shadow: 2px 2px 4px var(--shadow-dark);
+        }
+        .sensor-on { background: #2ecc71; }
+        
+        .cam-controls { display: flex; gap: 5px; align-items: stretch; }
+        .btn-switch-cam {
+            background: #7f8c8d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 0 8px;
+            margin-top: 5px;
+            box-shadow: 2px 2px 4px var(--shadow-dark);
+        }
+    </style>
+</head>
+<body id="main-body">
+
+<div id="wake-lock-status">AWAKE MODE ACTIVE</div>
+
+<div class="theme-toggle" id="torch-toggle" onclick="toggleTorch()">
+    <span>🔦</span>
+</div>
+
+<div class="theme-toggle" onclick="toggleNightMode()">
+    <span id="theme-icon">🌙</span>
+</div>
+
+<div class="settings-container">
+    <div class="settings-box">
+        <div class="sensor-section">
+            <div id="camera-container">
+                <video id="video" autoplay playsinline></video>
+                <div id="color-picker-target"></div>
+                <div id="scan-left" class="scan-line"></div>
+                <div id="scan-right" class="scan-line"></div>
+            </div>
+            <div style="flex-grow: 1;">
+                <label>Sensor Warna & Gerak</label>
+                <button class="btn-action" style="width: 100%; font-size: 10px; padding: 5px;" onclick="lockCurrentColor()">
+                    KUNCI WARNA OBJEK <span id="locked-color-preview"></span>
+                </button>
+                
+                <div class="cam-controls">
+                    <a href="#" id="toggle-camera" class="toggle-sensor" style="flex-grow: 1;" onclick="toggleSensor()">SENSOR: OFF</a>
+                    <button class="btn-switch-cam" onclick="switchCamera()">↻</button>
+                </div>
+                
+                <div style="margin-top: 5px;">
+                    <select id="motion-mode" style="font-size: 9px; padding: 3px;">
+                        <option value="both">Gerak: Bolak-Balik (2 Arah)</option>
+                        <option value="left-to-right">Gerak: Kiri ⮕ Kanan</option>
+                        <option value="right-to-left">Gerak: Kanan ⮕ Kiri</option>
+                    </select>
+                </div>
+
+                <p id="group-info" style="font-size: 8px; opacity: 0.6; margin: 3px 0 0 0;">Status: Kamera Off</p>
+            </div>
+        </div>
+        
+        <div class="input-row">
+            <div>
+                <label id="target-label">Target</label>
+                <input type="number" id="limit" value="10" placeholder="∞" oninput="checkLimit()" onClick="this.select();">
+            </div>
+            <div>
+                <label>Klik (TAP)</label>
+                <select id="click-sound">
+                    <option value="tajam">Ping</option>
+                    <option value="tumpul">Pop</option>
+                    <option value="elektro">Beep</option>
+                    <option value="cyber">Robot</option>
+                    <option value="kick">Bass</option>
+                    <option value="snap">Snap</option>
+                </select>
+            </div>
+        </div>
+        <div style="margin-top: 5px;">
+            <label>Suara Alarm</label>
+            <select id="limit-sound">
+                <option value="dering">Dering</option>
+                <option value="sirine">Sirine</option>
+                <option value="long">Nada</option>
+                <option value="ufo">UFO</option>
+                <option value="bell">Lonceng</option>
+                <option value="emergency">Morse</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<div id="led" class="led-indicator"></div>
+<div id="display">0</div>
+
+<div class="btn-wrapper">
+    <button id="btn-tap">TAP</button>
+</div>
+
+<div class="controls">
+    <button class="btn-action" onclick="resetCounter()">RESET</button>
+    <button id="btn-continue" class="btn-action continue-btn" onclick="continueCounter()">LANJUT</button>
+</div>
+
+<canvas id="canvas" style="display:none;"></canvas>
+
+<script>
+    let count = 0, isLocked = false, wakeLock = null;
+    let lockedHue = null, isCooldown = false, sensorActive = false;
+    let currentFacingMode = 'environment';
+    let alarmInterval = null;
+    const hueThreshold = 30;
+    
+    // Variables for Torch
+    let isTorchOn = false;
+
+    // Variables for Motion Logic
+    let lastZone = null; // 0 = Left, 1 = Right, null = None
+
+    const display = document.getElementById('display'), led = document.getElementById('led');
+    const btnTap = document.getElementById('btn-tap'), btnContinue = document.getElementById('btn-continue');
+    const limitInput = document.getElementById('limit'), body = document.getElementById('main-body');
+    const clickSoundSelect = document.getElementById('click-sound'), limitSoundSelect = document.getElementById('limit-sound');
+    const statusText = document.getElementById('wake-lock-status');
+    const video = document.getElementById('video'), canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const colorPreview = document.getElementById('locked-color-preview'), groupInfo = document.getElementById('group-info');
+    const toggleCamBtn = document.getElementById('toggle-camera');
+    const themeIcon = document.getElementById('theme-icon');
+    const motionModeSelect = document.getElementById('motion-mode');
+    const scanLeft = document.getElementById('scan-left');
+    const scanRight = document.getElementById('scan-right');
+    const torchBtn = document.getElementById('torch-toggle');
+
+    function toggleNightMode() {
+        body.classList.toggle('night-mode');
+        themeIcon.innerText = body.classList.contains('night-mode') ? "☀️" : "🌙";
+    }
+
+    // Logic Senter
+    async function toggleTorch() {
+        if (!sensorActive || !video.srcObject) {
+            alert("Aktifkan sensor kamera terlebih dahulu!");
+            return;
+        }
+
+        const track = video.srcObject.getVideoTracks()[0];
+        const capabilities = track.getCapabilities();
+
+        if (!capabilities.torch) {
+            alert("Senter tidak tersedia di perangkat/kamera ini.");
+            return;
+        }
+
+        try {
+            isTorchOn = !isTorchOn;
+            await track.applyConstraints({
+                advanced: [{ torch: isTorchOn }]
+            });
+
+            if (isTorchOn) torchBtn.classList.add('torch-active');
+            else torchBtn.classList.remove('torch-active');
+
+        } catch (err) {
+            console.error("Torch error:", err);
+            isTorchOn = false; // Reset if fail
+            torchBtn.classList.remove('torch-active');
+        }
+    }
+
+    function resetTorchUI() {
+        isTorchOn = false;
+        torchBtn.classList.remove('torch-active');
+    }
+
+    let audioCtx;
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+
+    async function toggleSensor() {
+        if (!sensorActive) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: currentFacingMode }, audio: false });
+                video.srcObject = stream;
+                
+                // Set orientation CSS
+                if (currentFacingMode === 'user') video.classList.add('video-mirror');
+                else video.classList.remove('video-mirror');
+
+                sensorActive = true;
+                toggleCamBtn.innerText = "SENSOR: AUTO ON";
+                toggleCamBtn.classList.add('sensor-on');
+                groupInfo.innerText = "Arahkan ke barang & kunci warna";
+                
+                // Tampilkan garis bantu
+                scanLeft.style.display = 'block';
+                scanRight.style.display = 'block';
+
+                requestAnimationFrame(processFrame);
+            } catch (err) { 
+                groupInfo.innerText = "Status: Izin Kamera Ditolak"; 
+            }
+        } else {
+            const stream = video.srcObject;
+            if (stream) stream.getTracks().forEach(track => track.stop());
+            video.srcObject = null;
+            sensorActive = false;
+            resetTorchUI(); // Reset senter saat sensor mati
+            toggleCamBtn.innerText = "SENSOR: OFF";
+            toggleCamBtn.classList.remove('sensor-on');
+            groupInfo.innerText = "Status: Kamera Off";
+            scanLeft.style.display = 'none';
+            scanRight.style.display = 'none';
+        }
+    }
+
+    async function switchCamera() {
+        resetTorchUI(); // Reset senter saat ganti kamera
+
+        if (!sensorActive) {
+            currentFacingMode = (currentFacingMode === 'environment') ? 'user' : 'environment';
+            groupInfo.innerText = "Mode: " + (currentFacingMode === 'environment' ? 'Belakang' : 'Depan');
+            return;
+        }
+
+        const stream = video.srcObject;
+        if (stream) stream.getTracks().forEach(track => track.stop());
+
+        currentFacingMode = (currentFacingMode === 'environment') ? 'user' : 'environment';
+
+        try {
+            const newStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: currentFacingMode }, audio: false });
+            video.srcObject = newStream;
+            
+            // Fix: Update CSS Mirroring saat ganti kamera
+            if (currentFacingMode === 'user') video.classList.add('video-mirror');
+            else video.classList.remove('video-mirror');
+
+            groupInfo.innerText = "Status: Kamera " + (currentFacingMode === 'environment' ? 'Belakang' : 'Depan');
+        } catch (err) {
+            console.error(err);
+            toggleSensor();
+            groupInfo.innerText = "Status: Gagal Ganti Kamera";
+        }
+    }
+
+    function rgbToHsv(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+        let h, s = max === 0 ? 0 : d / max, v = max;
+        if (max === min) h = 0;
+        else {
+            switch (max) {
+                case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                case g: h = (b - r) / d + 2; break;
+                case b: h = (r - g) / d + 4; break;
+            }
+            h /= 6;
+        }
+        return { h: h * 360, s, v };
+    }
+
+    function lockCurrentColor() {
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            // Ambil warna tengah
+            const pixel = ctx.getImageData(canvas.width/2, canvas.height/2, 1, 1).data;
+            const hsv = rgbToHsv(pixel[0], pixel[1], pixel[2]);
+            lockedHue = hsv.h;
+            colorPreview.style.backgroundColor = `rgb(${pixel[0]},${pixel[1]},${pixel[2]})`;
+            groupInfo.innerText = "WARNA TERKUNCI: Siap Hitung";
+            lastZone = null; // Reset zona saat kunci ulang
+        } else {
+            alert("Aktifkan sensor kamera terlebih dahulu.");
+        }
+    }
+
+    function isColorMatch(h, s, v) {
+        let diff = Math.abs(h - lockedHue);
+        if (diff > 180) diff = 360 - diff;
+        return diff < hueThreshold && s > 0.2 && v > 0.2;
+    }
+
+    // === LOGIKA BARU: SENSOR GERAK ===
+    function processFrame() {
+        if (sensorActive && lockedHue !== null && !isLocked) {
+            // Gunakan canvas kecil untuk performa (20x20px)
+            canvas.width = 20; canvas.height = 20;
+            ctx.drawImage(video, 0, 0, 20, 20);
+            
+            // Cek titik Kiri (x=5) dan Kanan (x=15)
+            // Area kiri merepresentasikan 25% lebar, Kanan 75%
+            const pLeft = ctx.getImageData(5, 10, 1, 1).data;
+            const pRight = ctx.getImageData(15, 10, 1, 1).data;
+            
+            const hsvLeft = rgbToHsv(pLeft[0], pLeft[1], pLeft[2]);
+            const hsvRight = rgbToHsv(pRight[0], pRight[1], pRight[2]);
+            
+            const matchLeft = isColorMatch(hsvLeft.h, hsvLeft.s, hsvLeft.v);
+            const matchRight = isColorMatch(hsvRight.h, hsvRight.s, hsvRight.v);
+
+            let currentZone = null;
+            if (matchLeft) currentZone = 0; // Zone Kiri
+            if (matchRight) currentZone = 1; // Zone Kanan
+            // Jika match dua-duanya, anggap objek besar di tengah, pertahankan status sebelumnya atau ignore
+            if (matchLeft && matchRight) currentZone = lastZone; 
+
+            const mode = motionModeSelect.value;
+
+            if (!isCooldown) {
+                if (mode === 'both') {
+                    // Hitung jika ada perpindahan zona apa saja (0 ke 1 atau 1 ke 0)
+                    if (lastZone !== null && currentZone !== null && lastZone !== currentZone) {
+                        triggerCount();
+                    }
+                } else if (mode === 'left-to-right') {
+                    // Harus dari Kiri (0) ke Kanan (1)
+                    if (lastZone === 0 && currentZone === 1) {
+                        triggerCount();
+                    }
+                } else if (mode === 'right-to-left') {
+                    // Harus dari Kanan (1) ke Kiri (0)
+                    if (lastZone === 1 && currentZone === 0) {
+                        triggerCount();
+                    }
+                }
+            }
+
+            // Update posisi terakhir jika ada deteksi
+            if (currentZone !== null) lastZone = currentZone;
+        }
+        if (sensorActive) requestAnimationFrame(processFrame);
+    }
+
+    function triggerCount() {
+        btnTap.click();
+        isCooldown = true;
+        led.classList.add('led-active');
+        // Cooldown sedikit lebih cepat untuk motion
+        setTimeout(() => { isCooldown = false; led.classList.remove('led-active'); }, 600);
+    }
+
+    const requestWakeLock = async () => {
+        try {
+            if ('wakeLock' in navigator) {
+                wakeLock = await navigator.wakeLock.request('screen');
+                statusText.innerText = "SCREEN AWAKE: ON";
+            }
+        } catch (err) {}
+    };
+
+    function checkLimit() {
+        const label = document.getElementById('target-label');
+        // Jika kosong, anggap tak terbatas
+        if (limitInput.value === "") {
+            label.innerText = "MODE BEBAS";
+        } else {
+            label.innerText = (parseInt(limitInput.value) <= 0) ? "MODE BEBAS" : "Target";
+        }
+    }
+
+    function playTone(freq, type, duration, volume) {
+        initAudio();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playAlarm() {
+        const type = limitSoundSelect.value;
+        if (type === 'dering') playTone(880, 'square', 0.3, 0.2);
+        else if (type === 'sirine') { playTone(600, 'sawtooth', 0.2, 0.1); setTimeout(()=>playTone(800, 'sawtooth', 0.2, 0.1), 200); }
+        else if (type === 'long') playTone(440, 'sine', 0.8, 0.3);
+        else if (type === 'ufo') playTone(Math.random()*1000 + 200, 'sine', 0.1, 0.2);
+        else if (type === 'bell') playTone(1200, 'triangle', 0.5, 0.3);
+        else if (type === 'emergency') { playTone(2000, 'square', 0.1, 0.1); }
+    }
+
+    function startAlarm() {
+        stopAlarm();
+        alarmInterval = setInterval(playAlarm, 500);
+    }
+
+    function stopAlarm() {
+        if(alarmInterval) clearInterval(alarmInterval);
+    }
+
+    function playSelectedClick() {
+        const v = clickSoundSelect.value;
+        if(v === 'tajam') playTone(1800, 'sine', 0.1, 0.3);
+        else if(v === 'tumpul') playTone(150, 'sine', 0.15, 0.6);
+        else if(v === 'elektro') playTone(800, 'square', 0.05, 0.1);
+        else if(v === 'cyber') { playTone(1200, 'sawtooth', 0.05, 0.1); playTone(400, 'sine', 0.1, 0.2); }
+        else if(v === 'kick') playTone(60, 'sine', 0.2, 0.8);
+        else if(v === 'snap') playTone(2500, 'triangle', 0.03, 0.4);
+    }
+
+    btnTap.addEventListener('click', async () => {
+        initAudio();
+        if (!wakeLock) { await requestWakeLock(); }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        let limit = parseInt(limitInput.value);
+        if (isLocked) return;
+
+        count++; 
+        display.innerText = count;
+        
+        display.style.transform = "scale(1.1)";
+        setTimeout(() => display.style.transform = "scale(1)", 100);
+
+        // Jika limit kosong (NaN) atau <= 0, anggap tak terbatas
+        if (!isNaN(limit) && limit > 0 && count >= limit) {
+            isLocked = true;
+            led.classList.remove('led-active'); 
+            led.classList.add('led-limit');
+            btnContinue.style.display = 'block';
+            startAlarm();
+            if (navigator.vibrate) navigator.vibrate([400, 100, 400]);
+        } else {
+            led.classList.add('led-active');
+            setTimeout(() => { if(!isLocked) led.classList.remove('led-active'); }, 100);
+            playSelectedClick();
+        }
+    });
+
+    function resetCounter() {
+        count = 0; isLocked = false; display.innerText = count;
+        led.classList.remove('led-limit', 'led-active');
+        btnContinue.style.display = 'none';
+        stopAlarm();
+        lastZone = null;
+    }
+
+    function continueCounter() {
+        isLocked = false;
+        led.classList.remove('led-limit'); 
+        btnContinue.style.display = 'none';
+        stopAlarm();
+        playSelectedClick();
+    }
+    
+    // Inisialisasi label saat load
+    checkLimit();
+</script>
+</body>
+</html>

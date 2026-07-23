@@ -366,6 +366,8 @@
     <button id="btn-tap">TAP</button>
 </div>
 
+<button class="btn-action" style="margin-top: 15px; margin-bottom: 15px;" onclick="decreaseCounter()">-1 KURANGI</button>
+
 <div class="controls">
     <button class="btn-action" onclick="resetCounter()">RESET</button>
     <button id="btn-continue" class="btn-action continue-btn" onclick="continueCounter()">LANJUT</button>
@@ -700,14 +702,28 @@
         }
     });
 
+    function decreaseCounter() {
+            if (isLocked) return;
+            if (count > 0) {
+                count--;
+                display.innerText = count;
+                display.style.transform = "scale(0.9)";
+                setTimeout(() => display.style.transform = "scale(1)", 100);
+                playSelectedClick();
+            }
+        }
+        
     function resetCounter() {
+        if (count === 0 && !isLocked) return; 
+        if (!confirm("Apakah Anda yakin ingin mereset penghitung ke 0?")) return;
+
         count = 0; isLocked = false; display.innerText = count;
         led.classList.remove('led-limit', 'led-active');
         btnContinue.style.display = 'none';
         stopAlarm();
         lastZone = null;
     }
-
+      
     function continueCounter() {
         isLocked = false;
         led.classList.remove('led-limit'); 
